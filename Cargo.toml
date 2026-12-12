@@ -8,6 +8,7 @@ serde_json = "1"
 qmetaobject = "0.2.10"
 percent-encoding = "2"
 rustix = { version = "1.1.6", features = ["fs"] }
+dbus = "0.9"
 
 [profile.release]
 strip = true

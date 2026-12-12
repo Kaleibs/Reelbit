@@ -52,6 +52,7 @@ ApplicationWindow {
     property string stamp: ""
     property bool scanning: false
     property bool working: false
+    property bool takingShot: false
     property bool recording: false
     property bool pending: false
     property bool autoStart: false
@@ -59,8 +60,8 @@ ApplicationWindow {
     property int page: 0
     property var selected: null
     readonly property var names: [I18n.t("Clips"), I18n.t("Capturas"), I18n.t("Favoritos")]
-    readonly property string saveKey: I18n.key(opts.keys.save.label)
-    readonly property string shotKey: I18n.key(opts.keys.shot.label)
+    readonly property string saveKey: initData.hyprland ? I18n.key(opts.keys.save.label) : ""
+    readonly property string shotKey: initData.hyprland ? I18n.key(opts.keys.shot.label) : ""
     // Las versiones antiguas identificaban los favoritos por un hash. En el primer escaneo
     // los pasamos al índice de la biblioteca.
     Settings {
@@ -270,13 +271,13 @@ ApplicationWindow {
         if (query)
             return I18n.t("Nada coincide con «%1»", search.text.trim());
         if (blank.shotsPage)
-            return I18n.t("Pulsa %1 para capturar la pantalla", app.shotKey);
+            return shotKey ? I18n.t("Pulsa %1 para capturar la pantalla", app.shotKey) : I18n.t("Capturar pantalla");
         if (page === 2)
             return I18n.t("Aún no tienes favoritos");
         if (recording)
-            return I18n.t("Pulsa %1 durante la partida", app.saveKey);
+            return saveKey ? I18n.t("Pulsa %1 durante la partida", app.saveKey) : I18n.t("Guardar clip");
         if (pending)
-            return I18n.t("Elige un monitor");
+            return initData.x11 ? I18n.t("Iniciando captura…") : I18n.t("Elige un monitor");
         return I18n.t("Activa la captura para empezar");
     }
     function emptyHint() {
@@ -291,7 +292,9 @@ ApplicationWindow {
         if (recording)
             return I18n.t("Reelbit guarda los últimos %1. También puedes arrastrar un vídeo a esta ventana.", app.span(app.opts.seconds));
         if (pending)
-            return I18n.t("Hyprland te muestra el selector de pantalla. Marca «Remember this choice» para no volver a verlo.");
+            return initData.x11 ? "" : I18n.t("Elige la pantalla en el selector de tu escritorio. Puedes recordar la elección si aparece esa opción.");
+        if (!saveKey)
+            return I18n.t("Usa Guardar clip o configura una tecla en Ajustes → Atajos.");
         return I18n.t("Después, pulsa %1 en la partida para guardar los últimos %2.", app.saveKey, app.span(app.opts.seconds));
     }
     function reveal() {
@@ -350,6 +353,17 @@ ApplicationWindow {
             if (op === "importTheme" || op === "exportTheme") {
                 settings.finishTheme(op, r, error);
                 return;
+            }
+            if (op === "monitors") {
+                settings.outputs = r || [];
+                return;
+            }
+            if (op === "shot") {
+                app.takingShot = false;
+                if (!error) {
+                    app.notice(I18n.t(r));
+                    app.refresh();
+                }
             }
             if (op === "disk") {
                 app.readingDisk = false;
@@ -844,7 +858,7 @@ ApplicationWindow {
             readonly property bool clipsPage: app.page === 0 && !app.query
             readonly property bool shotsPage: app.page === 1 && !app.query
             Keycap {
-                visible: !app.scanning && (blank.clipsPage || blank.shotsPage)
+                visible: app.initData.hyprland && !app.scanning && (blank.clipsPage || blank.shotsPage)
                 Layout.alignment: Qt.AlignHCenter
                 Layout.bottomMargin: 26
                 large: true
@@ -998,12 +1012,12 @@ ApplicationWindow {
                     Layout.preferredWidth: 225
                     Layout.minimumWidth: 140
                     Labelx {
-                        text: app.recording ? I18n.t("Grabando") : app.pending ? I18n.t("Esperando la pantalla") : I18n.t("Captura apagada")
+                        text: app.recording ? I18n.t("Grabando") : app.pending ? (app.initData.x11 ? I18n.t("Iniciando captura…") : I18n.t("Esperando la pantalla")) : I18n.t("Captura apagada")
                         font.weight: Font.Medium
                     }
                     Labelx {
                         Layout.fillWidth: true
-                        text: app.recording ? I18n.t("Repetición de ") + app.span(app.opts.seconds) : app.pending ? I18n.t("Elige el monitor en Hyprland") : I18n.t("Actívala para poder guardar clips")
+                        text: app.recording ? I18n.t("Repetición de ") + app.span(app.opts.seconds) : app.pending ? (app.initData.x11 ? app.opts.x11Monitor || I18n.t("Primera pantalla") : I18n.t("Elige un monitor")) : I18n.t("Actívala para poder guardar clips")
                         font.pixelSize: Theme.small
                         color: Theme.muted
                     }
@@ -1012,6 +1026,7 @@ ApplicationWindow {
                     flat: true
                     enabled: app.recording && !app.working
                     keyHint: app.saveKey
+                    glyph: app.saveKey ? "" : "film"
                     text: app.working ? I18n.t("Guardando…") : app.width >= 1100 ? I18n.t("Guardar clip") : ""
                     Accessible.name: I18n.t("Guardar clip")
                     onClicked: app.save()
@@ -1022,12 +1037,17 @@ ApplicationWindow {
                 ActionButton {
                     flat: true
                     keyHint: app.shotKey
+                    glyph: app.shotKey ? "" : "camera"
+                    enabled: !app.takingShot
                     text: app.width >= 1100 ? I18n.t("Captura de pantalla") : ""
                     Accessible.name: I18n.t("Captura de pantalla")
-                    onClicked: settings.show(2)
+                    onClicked: {
+                        app.takingShot = true;
+                        app.run("shot");
+                    }
                     ToolTip.visible: hovered
                     ToolTip.delay: 450
-                    ToolTip.text: I18n.t("Pulsa %1 en cualquier momento. Clic para cambiar la tecla.", app.shotKey)
+                    ToolTip.text: I18n.t("Capturar pantalla")
                 }
                 Item {
                     Layout.fillWidth: true

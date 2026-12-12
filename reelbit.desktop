@@ -1,9 +1,27 @@
 [Desktop Entry]
 Type=Application
 Name=Reelbit
-Comment=Guarda tus últimas jugadas y recorta vídeos
+Comment=Save game replays, take screenshots and trim clips on Linux
+Comment[es]=Guarda jugadas, haz capturas y recorta clips en Linux
+Comment[fr]=Enregistrez vos parties, faites des captures et découpez vos clips sous Linux
+Comment[de]=Spielszenen speichern, Screenshots aufnehmen und Clips unter Linux schneiden
 Exec=reelbit
 Icon=reelbit
 Terminal=false
 Categories=AudioVideo;Video;Recorder;
 Keywords=clips;replay;captura;vídeo;medal;
+Actions=SaveClip;Screenshot;
+
+[Desktop Action SaveClip]
+Name=Save clip
+Name[es]=Guardar clip
+Name[fr]=Enregistrer le clip
+Name[de]=Clip speichern
+Exec=reelbit --save
+
+[Desktop Action Screenshot]
+Name=Take screenshot
+Name[es]=Capturar pantalla
+Name[fr]=Faire une capture d’écran
+Name[de]=Screenshot aufnehmen
+Exec=reelbit --shot

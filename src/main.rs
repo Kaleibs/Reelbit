@@ -14,9 +14,11 @@ use std::{
 
 mod appearance;
 mod audio;
+mod desktop;
 mod keys;
 mod library;
 mod media;
+mod portal;
 type Result<T> = std::result::Result<T, String>;
 fn home() -> PathBuf {
     env::var_os("HOME").unwrap().into()
@@ -78,6 +80,9 @@ const AUTO_MBPS: [(&str, u64); 3] = [("1280x720", 6), ("1920x1080", 12), ("2560x
 const MAX_MBPS: u64 = 100;
 fn migrate(opts: &mut Value) {
     appearance::migrate(opts);
+    if !opts["x11Monitor"].is_string() {
+        opts["x11Monitor"] = json!("");
+    }
     if !opts["mbps"].as_u64().is_some_and(|v| v <= MAX_MBPS) {
         opts["mbps"] = json!(0);
     }
@@ -127,15 +132,9 @@ fn recorder(opts: &Value) -> Result<Command> {
     } else {
         mbps * 1000
     };
-    let token = config().with_file_name("screen.token");
-    let mut c = Command::new(install().join("gpu-screen-recorder"));
+    let mut c = Command::new(desktop::recorder_path());
+    desktop::capture_args(&mut c, desktop::current(), opts);
     c.args([
-        "-w",
-        "portal",
-        "-restore-portal-session",
-        "yes",
-        "-portal-session-token-filepath",
-        token.to_str().ok_or("Ruta del portal inválida")?,
         "-s",
         size,
         "-f",
@@ -278,7 +277,27 @@ fn restart_needed(old: &Value, new: &Value) -> bool {
             Ok(audio::Plan::Mix { .. } | audio::Plan::Split { .. })
         )
 }
+fn save_shot(opts: &Value) -> Result<(PathBuf, &'static str)> {
+    let game = library::active_game();
+    let path = media::shot()?;
+    chime(opts, "camera-shutter");
+    let copied = media::copy_image(&path).is_ok();
+    file_away(&path, game.as_ref(), false, opts);
+    Ok((
+        path,
+        if copied {
+            "Captura guardada y copiada"
+        } else {
+            "Captura guardada"
+        },
+    ))
+}
+
 fn service(action: &str) -> Result<Value> {
+    if matches!(action, "start" | "try-restart") && desktop::current() != desktop::Session::Hyprland
+    {
+        desktop::sync_session()?;
+    }
     let ok = Command::new("systemctl")
         .args(["--user", "--quiet", action, "reelbit.service"])
         .status()
@@ -289,6 +308,9 @@ fn service(action: &str) -> Result<Value> {
     Ok(Value::Null)
 }
 fn autostart(action: &str) -> Result<Value> {
+    if desktop::current() != desktop::Session::Hyprland {
+        return desktop::xdg_login(action);
+    }
     let ok = Command::new("systemctl")
         .args(["--user", "--quiet", action, "reelbit.timer"])
         .status()
@@ -304,13 +326,19 @@ fn task(op: &str, data: Value) -> Result<Value> {
     match op {
         "importTheme" => appearance::theme_file(&data, false),
         "exportTheme" => appearance::theme_file(&data, true),
+        "shot" => Ok(json!(save_shot(&settings())?.1)),
+        "monitors" => Ok(json!(desktop::monitors())),
         "devices" => audio::devices(),
         "start" | "settings" | "apply" => {
             let before = settings();
             // Cambiar de idioma tiene que funcionar incluso si el micro está desconectado.
             // Solo consultamos PipeWire si vamos a usarlo.
-            if op == "start" || data["audio"] != before["audio"] || restart_needed(&before, &data) {
+            let restart = restart_needed(&before, &data);
+            if op == "start" || data["audio"] != before["audio"] || restart {
                 audio::plan(&data["audio"])?;
+            }
+            if op == "start" || (op == "apply" && restart) {
+                desktop::check_monitor(&data)?;
             }
             recorder(&data)?;
             keys::check(&data["keys"])?;
@@ -322,7 +350,7 @@ fn task(op: &str, data: Value) -> Result<Value> {
                 .map_err(|e| e.to_string())?;
             keys::apply(&data["keys"])?;
             if op == "apply" {
-                if !restart_needed(&before, &data) {
+                if !restart {
                     return Ok(json!("live"));
                 }
                 return service("try-restart");
@@ -344,7 +372,7 @@ fn task(op: &str, data: Value) -> Result<Value> {
             if service("is-active").is_ok() {
                 return Err("Detén la captura antes de cambiar de pantalla.".into());
             }
-            match fs::remove_file(config().with_file_name("screen.token")) {
+            match fs::remove_file(desktop::token(desktop::current())) {
                 Ok(()) => Ok(Value::Null),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Value::Null),
                 Err(e) => Err(e.to_string()),
@@ -379,6 +407,9 @@ struct Backend {
             let opts = settings();
             let _ = keys::apply(&opts["keys"]);
             json!({"settings":opts,"messages":&*appearance::MESSAGES,"folder":media::url(&videos()),"path":videos(),
+                "hyprland":desktop::current()==desktop::Session::Hyprland,
+                "x11":desktop::current()==desktop::Session::X11,
+                "executable":home().join(".local/bin/reelbit"),
                 "keysFile":keys::file(),"maxMbps":MAX_MBPS,
                 "autoMbps":AUTO_MBPS.into_iter().collect::<std::collections::BTreeMap<_,_>>()})
                 .to_string()
@@ -395,7 +426,14 @@ struct Backend {
                 .map(|s| appearance::translate(&opts, s))
                 .collect::<Vec<_>>()
                 .join(" + ");
-            let msg = appearance::translate(&opts, "La captura sigue en segundo plano. Pulsa %1 para guardar un clip o abre Reelbit para detenerla.").replace("%1", &key);
+            let msg = if desktop::current() == desktop::Session::Hyprland {
+                appearance::translate(&opts, "La captura sigue en segundo plano. Pulsa %1 para guardar un clip o abre Reelbit para detenerla.").replace("%1", &key)
+            } else {
+                appearance::translate(
+                    &opts,
+                    "La captura sigue en segundo plano. Abre Reelbit para guardar un clip o detenerla.",
+                )
+            };
             let _ = Command::new("notify-send")
                 .args(["-a", "Reelbit", "-i", "reelbit", "Reelbit", &msg])
                 .spawn();
@@ -459,25 +497,24 @@ fn main() {
     }
     if mode == "--shot" {
         let opts = settings();
-        let game = library::active_game();
-        match media::shot() {
-            Ok(path) => {
-                chime(&opts, "camera-shutter");
-                if let Ok(file) = fs::File::open(&path) {
-                    let _ = Command::new("wl-copy")
-                        .args(["--type", "image/png"])
-                        .stdin(file)
-                        .status();
-                }
-                file_away(&path, game.as_ref(), false, &opts);
-                if opts["feedback"]["notify"] == true {
-                    notify(
-                        &appearance::translate(&opts, "Captura guardada y copiada"),
-                        &path.to_string_lossy(),
-                    );
-                }
+        match save_shot(&opts) {
+            Ok((path, msg)) if opts["feedback"]["notify"] == true => {
+                notify(&appearance::translate(&opts, msg), &path.to_string_lossy())
             }
+            Ok(_) => (),
             Err(e) => notify(&appearance::translate(&opts, &e), "reelbit"),
+        }
+        return;
+    }
+    if mode == "--autostart" {
+        if desktop::current() != desktop::Session::Hyprland {
+            std::thread::sleep(Duration::from_secs(8));
+            if desktop::xdg_login("is-enabled") != Ok(json!(true)) {
+                return;
+            }
+            if let Err(e) = service("start") {
+                notify(&appearance::translate(&settings(), &e), "reelbit");
+            }
         }
         return;
     }
@@ -491,6 +528,10 @@ fn main() {
             tracks_file(),
             json!(audio::track_names(&opts["audio"])).to_string(),
         );
+        if let Err(e) = desktop::check_monitor(&opts) {
+            notify(&appearance::translate(&opts, &e), "reelbit");
+            std::process::exit(1);
+        }
         let mut cmd = recorder(&opts).unwrap();
         // El ayudante termina con el servicio, aunque el grabador se cierre por un error.
         let mut helpers = audio::prepare(&mut cmd, &opts["audio"]).unwrap();

@@ -2,27 +2,36 @@
 
 **English** · [Español](LEEME.md)
 
-Press **F8** after a great play to save the last few seconds of your game. Trim the clip, adjust the audio and export a copy to share. Reelbit runs on your Linux desktop and keeps your files on your computer.
+Save the last few seconds of your game with a button or shortcut. Trim the clip, adjust the audio and export a copy to share. Reelbit runs on Linux and keeps your files on your computer.
 
-While recording is active, GPU Screen Recorder keeps a rolling replay in RAM. Once the buffer fills up, new footage replaces the oldest footage. If you choose a one-minute replay and press F8 after 20 seconds, you get those 20 seconds. You can close the gallery and keep recording.
+While recording is active, GPU Screen Recorder keeps a rolling replay in RAM. Once the buffer fills up, new footage replaces the oldest footage. If you choose a one-minute replay and save after 20 seconds, you get those 20 seconds. You can close the gallery and keep recording.
 
 [Installation](#installation) · [First clip](#first-clip) · [Audio](#audio) · [Editor](#editor) · [Themes and language](#themes-and-language) · [Troubleshooting](#troubleshooting)
 
 ## Installation
 
-Reelbit targets **CachyOS with Hyprland on Wayland, PipeWire and an NVIDIA GPU**. Recording uses hardware H.264 encoding through the desktop portal. Make sure your graphics driver supports GPU recording. Other configurations have yet to be verified.
+Reelbit detects **Wayland and X11** sessions on Linux. You can browse and edit without starting capture. Recording requires a systemd user session, PipeWire and hardware H.264 encoding supported by GPU Screen Recorder.
+
+| Session | Recording and screenshots |
+| --- | --- |
+| Wayland, e.g. GNOME, KDE Plasma or COSMIC | Install `xdg-desktop-portal` and your desktop’s backend. The picker uses ScreenCast. Images require the [Screenshot portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html). Your desktop may ask permission each time. |
+| Hyprland and Sway | Recording also uses the portal. For screenshots, Reelbit tries `grim` on the focused display first, then the portal. |
+| X11, e.g. Xfce, MATE, Cinnamon, LXQt or Plasma | Record the first display or choose an output listed by `xrandr`. Screenshots include **the entire X11 desktop** using FFmpeg with `x11grab`. |
+
+These desktops are examples of each session type. Feature availability depends on your desktop services and graphics driver.
 
 ### Dependencies
 
-If you already run Hyprland and PipeWire, check the following packages before building. Package names are for CachyOS.
+Package names below are for Arch and CachyOS. On other distributions, include the Qt 6 and D-Bus development packages.
 
 | Purpose | Packages and tools |
 | --- | --- |
-| Build | Rust with 2024 edition support, Cargo, a C++ compiler and `pkgconf` |
+| Build | Rust with 2024 edition support, Cargo, a C++ compiler, `dbus`, `pkgconf` and `qmake6` |
 | Interface and video | `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-multimedia`, `qt6-multimedia-ffmpeg`, `ffmpeg` and `ttf-fira-sans` |
-| Screen and audio | `xdg-desktop-portal-hyprland`, `pipewire`, `pipewire-audio`, `pipewire-pulse`, `wireplumber` and `libpulse` |
-| Desktop integration | `xdg-user-dirs`, `grim`, `wl-clipboard`, `glib2`, `libnotify` and `sound-theme-freedesktop` |
-| Installer | `bash`, `pacman`, `curl`, `libarchive`, `coreutils`, `desktop-file-utils` and a systemd user session |
+| Recording and audio | `gpu-screen-recorder` with `-ipc` (reference version 6.2.1), `pipewire`, `pipewire-audio`, `pipewire-pulse`, `wireplumber` and `libpulse` |
+| Desktop | `xdg-user-dirs`, `glib2`, `libnotify` and `sound-theme-freedesktop` |
+| Clipboard and monitors | `wl-clipboard` on Wayland. On X11, `xclip`, `xorg-xrandr` and `xorg-xprop` |
+| Installer | `bash`, `coreutils`, `sed` and a systemd user session. Optional Arch download requires `pacman`, `curl` and `libarchive` |
 
 Use Qt 6.6 or later. The optional `noise-suppression-for-voice` package adds microphone noise reduction.
 
@@ -35,9 +44,13 @@ bash ./install.sh
 ~/.local/bin/reelbit
 ```
 
-The [installer](install.sh) builds Reelbit, asks pacman for the `gpu-screen-recorder` package location, verifies its SHA-256 checksum and extracts the recorder into your home directory. It also installs a launcher entry and systemd user units. Downloading missing dependencies requires an internet connection. Installation leaves recording off and your Hyprland configuration untouched.
+The [installer](install.sh) reuses the local recorder or looks for a native executable on PATH. If missing on Arch, it downloads the package using pacman metadata and checks its SHA-256. On other distributions install the native executable first. To set the path to Qt, use `QMAKE=/path/to/qmake6 bash ./install.sh`. Installation adds a launcher and systemd user units without starting recording.
 
 **Switch to English on first launch** by opening **Ajustes → Idioma**, choosing **English** and clicking **Save**. The interface starts in Spanish.
+
+### Desktop shortcuts
+
+In **Settings → Shortcuts**, copy the two commands into your desktop’s keyboard settings. For example, assign **F8** to `~/.local/bin/reelbit --save` and **F9** to `~/.local/bin/reelbit --shot`. The copy buttons use absolute paths. Both commands work with the gallery closed and appear as actions in supported launchers.
 
 ### Enable F8 and F9 in Hyprland
 
@@ -51,9 +64,9 @@ In **Settings → Shortcuts**, choose a key, a modifier combination or a side mo
 
 1. Launch **Reelbit** and press **Ctrl+,** to open **Settings → Recording**. The defaults are 30 seconds, 1080p and 60 FPS.
 2. Check **Audio**. A fresh installation records the default computer output with the microphone off.
-3. Click **Start recording** and choose a monitor in the Hyprland screen picker. Select **Remember this choice** if the portal offers it and you want to reuse this monitor.
-4. Wait for **Recording**. After a play, press **F8** or click **Save clip**. Open **Clips** to watch the replay.
-5. Press **F9** to save a PNG of the focused monitor and copy it to the clipboard. Look under **Screenshots**. F9 works even when video recording is off.
+3. On Wayland click **Start recording** and choose a screen when prompted. On X11 select a display under **Settings → Recording → Monitor** before starting.
+4. Wait for **Recording**. After a play, click **Save clip** or use your shortcut. Open **Clips** to watch the replay.
+5. Click **Screenshot** or use your shortcut to save a PNG under **Screenshots**. Reelbit tries to copy the image to the clipboard. This works even when recording is off.
 
 The folder button opens the library. By default, clips live in the `Reelbit` subdirectory of your XDG videos directory. Run `xdg-user-dir VIDEOS` to find the parent directory.
 
@@ -96,13 +109,13 @@ In **Settings → Audio**, set **Computer audio** and **Microphones** independen
 - The dials adjust recorded levels from 0 to 150%. Double-click to reset to 100%. Your listening volume stays the same.
 - **Reduce noise** applies RNNoise to the selected microphone. If it cuts off the start of sentences, try a lower setting.
 - **Refresh devices** updates the list. If the default output changes while a mix is active, you may need to restart recording.
-- If the button says **Apply and restart**, save your replay with F8 first. This can happen when changing sources, enabling noise reduction or adjusting the volume of a directly recorded source for the first time.
+- If the button says **Apply and restart**, save your replay first. This can happen when changing sources, enabling noise reduction or adjusting the volume of a directly recorded source for the first time.
 
 ## Gallery
 
 Drag a video or image into the window or press **Ctrl+O** to import a copy. Hover over a thumbnail for a muted preview. Press **Ctrl+F** to search by time, game or file name.
 
-When you use a global shortcut, Reelbit asks Hyprland which window has focus to identify the game. It recognizes Steam windows, gamescope and full-screen applications. Cover art comes from Steam’s local cache. Clips saved from the Reelbit window may have no game tag.
+When you use a shortcut, Reelbit checks the active window on Hyprland, Sway and X11 to identify Steam games, gamescope and full-screen windows. Cover art comes from Steam’s local cache. Other Wayland desktops save clips without an automatic game tag.
 
 Use **Ctrl+click** to select multiple files. **Ctrl+A** selects visible items, **Esc** clears the selection and **Delete** asks for confirmation before moving files to the desktop trash. Right-click to rename, copy or favorite a file. You can turn off save sounds and notifications in **Settings → Library**.
 
@@ -156,9 +169,12 @@ Reelbit accepts local CSS files up to 64 KiB with a single `:root` block, commen
 
 ## Background recording and status bar
 
-Enable **Settings → Recording → Start at login** for future sessions. [reelbit.timer](reelbit.timer) starts [reelbit.service](reelbit.service) about eight seconds after `hyprland-session.target` becomes active. The gallery stays closed. The screen picker may appear on first use.
+Enable **Settings → Recording → Start at login**. The gallery stays closed. You may see a screen picker on first use.
 
-To disable automatic startup and stop the current recording, save any pending replay first, then run these commands.
+- On Hyprland, [reelbit.timer](reelbit.timer) starts [reelbit.service](reelbit.service) about eight seconds after `hyprland-session.target` becomes active.
+- Other desktops share a separate option that creates `~/.config/autostart/reelbit-capture.desktop` (or the equivalent under `XDG_CONFIG_HOME`). On compositors without [XDG autostart](https://specifications.freedesktop.org/autostart/latest/), add `~/.local/bin/reelbit --autostart` to your startup commands after enabling the option.
+
+To disable autostart, turn the option off in the same desktop. Save pending clips first. You can also stop the Hyprland timer and the current service from the terminal.
 
 ```bash
 systemctl --user disable --now reelbit.timer
@@ -171,11 +187,11 @@ systemctl --user stop reelbit.service
 
 | Problem | What to check |
 | --- | --- |
-| F8 does nothing | Confirm that the status says **Recording**. Try `~/.local/bin/reelbit --save`. If that works, check that Hyprland loads [reelbit.lua](reelbit.lua) and look for duplicate shortcuts. |
-| Wrong monitor | Stop recording, click **Settings → Recording → Monitor → Change** and start recording again. |
+| Shortcut does nothing | Confirm that the status says **Recording**. Try `~/.local/bin/reelbit --save`. If that works, check desktop shortcuts or [reelbit.lua](reelbit.lua) on Hyprland. |
+| Wrong monitor | Stop recording and open **Settings → Recording → Monitor**. Click **Change** on Wayland or select the output on X11. Start recording again. |
 | Voice missing | Check the input under **Audio**. For separate tracks, preview each one in the editor. Some players only play the first track. |
-| Recording will not start | Check the Hyprland portal, PipeWire and the graphics driver. Inspect the service logs using the commands below. |
-| Recording broke after an FFmpeg update | Once the system is up to date, rerun `bash ./install.sh` to refresh the local recorder. |
+| Recording will not start | Check PipeWire, your graphics driver and the Wayland portal or X11 `xrandr` output. Inspect the logs using the commands below. |
+| Recording broke after an FFmpeg update | Update the native recorder. For a local Arch copy run `REELBIT_REFRESH_GSR=1 bash ./install.sh`. |
 
 ```bash
 systemctl --user status reelbit.service reelbit.timer
@@ -189,7 +205,7 @@ journalctl --user -u reelbit.service -b -n 80 --no-pager
 | `~/.config/reelbit/capture.json` | Recording, audio, shortcuts, storage limit, language and theme |
 | `~/.config/reelbit/library.json` | Favorites, games and track names |
 | `~/.config/reelbit/hyprland.lua` | Generated shortcuts |
-| `~/.config/reelbit/screen.token` | Portal permission for the saved screen choice. Keep this private. |
+| `~/.config/reelbit/screen*.token` | Per-desktop portal permissions. Keep these private. |
 | `~/.cache/reelbit/` | Thumbnails, metadata and timeline previews |
 | `~/.local/share/reelbit/` | Installed interface, recorder and licenses |
 
@@ -198,6 +214,7 @@ journalctl --user -u reelbit.service -b -n 80 --no-pager
 The core is written in Rust. Qt Quick draws the interface, Qt Multimedia plays clips and FFmpeg generates previews and exports. The exporter tries NVENC and can fall back to libx264.
 
 - [main.rs](src/main.rs) coordinates the window, service and replay requests. [keys.rs](src/keys.rs) generates the shortcuts.
+- [desktop.rs](src/desktop.rs) detects the session and [portal.rs](src/portal.rs) requests screenshots from the desktop.
 - [audio.rs](src/audio.rs) builds PipeWire mixes. [library.rs](src/library.rs) manages the library and [media.rs](src/media.rs) processes files.
 - [Main.qml](ui/Main.qml) contains the gallery and [Editor.qml](ui/Editor.qml) handles trimming. [SettingsSheet.qml](ui/SettingsSheet.qml) manages settings previews.
 - [Theme.qml](ui/Theme.qml), [ThemePanel.qml](ui/ThemePanel.qml) and [appearance.rs](src/appearance.rs) define themes and the CSS format.
@@ -211,4 +228,4 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunn
 QMAKE=qmake6 cargo run --release --locked -- --dev
 ```
 
-`--dev` loads QML from the project and still uses your preferences. To use a different library, set `REELBIT_LIBRARY` for the relevant process. Live capture requires a graphical session and portal permission. The live mixing test needs isolated test devices and is skipped by default.
+`--dev` loads QML from the project and still uses your preferences. To use a different library, set `REELBIT_LIBRARY` for the relevant process. Live capture requires a graphical session and, on Wayland, portal permission. The live mixing test needs isolated test devices and is skipped by default.

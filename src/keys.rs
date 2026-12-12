@@ -69,6 +69,9 @@ pub fn file() -> PathBuf {
 
 /// Evita recargar todo Hyprland cada vez que se abre la galería.
 pub fn apply(keys: &Value) -> Result<()> {
+    if desktop::current() != desktop::Session::Hyprland {
+        return Ok(());
+    }
     let text = lua(keys)?;
     if fs::read_to_string(file()).is_ok_and(|old| old == text) {
         return Ok(());

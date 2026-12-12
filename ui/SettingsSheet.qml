@@ -33,6 +33,8 @@ Popup {
         themes.finished(op, result, error);
     }
     property var draft: host.opts
+    property var outputs: []
+    readonly property bool hyprland: !!host.initData.hyprland
     property bool applying: false
     property var sources: ({
             inputs: [],
@@ -93,6 +95,8 @@ Popup {
             host.run("cache");
         themes.status = "";
         draft = JSON.parse(JSON.stringify(host.opts));
+        if (host.initData.x11)
+            host.run("monitors");
         detect();
     }
     parent: Overlay.overlay
@@ -135,6 +139,42 @@ Popup {
         color: Theme.raised
         radius: 14
         border.color: Theme.line
+    }
+    component CommandRow: ColumnLayout {
+        id: command
+        required property string label
+        required property string argument
+        Layout.fillWidth: true
+        Labelx {
+            text: command.label
+            font.weight: Font.Medium
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            TextField {
+                id: line
+                Layout.fillWidth: true
+                readOnly: true
+                selectByMouse: true
+                color: Theme.text
+                font.family: "monospace"
+                text: '"' + sheet.host.initData.executable + '" ' + command.argument
+                background: Rectangle {
+                    color: Theme.sunk
+                    radius: Theme.radius
+                    border.color: line.activeFocus ? Theme.marker : Theme.line
+                }
+            }
+            ActionButton {
+                text: I18n.t("Copiar")
+                glyph: "copy"
+                onClicked: {
+                    line.selectAll();
+                    line.copy();
+                    line.deselect();
+                }
+            }
+        }
     }
     component Field: RowLayout {
         id: field
@@ -273,7 +313,7 @@ Popup {
                     spacing: sheet.height < 580 ? 8 : 16
                     Field {
                         label: I18n.t("Guardar los últimos")
-                        hint: I18n.t("Lo que se guarda al pulsar %1.", I18n.key(sheet.draft.keys.save.label))
+                        hint: sheet.hyprland ? I18n.t("Lo que se guarda al pulsar %1.", I18n.key(sheet.draft.keys.save.label)) : ""
                         Segmented {
                             readonly property var values: [15, 30, 60, 120, 300]
                             model: ["15 s", "30 s", "1 min", "2 min", "5 min"]
@@ -323,7 +363,7 @@ Popup {
                     }
                     Field {
                         label: I18n.t("Empezar al iniciar sesión")
-                        hint: I18n.t("La captura arranca en segundo plano cuando entras en Hyprland.")
+                        hint: I18n.t("La captura arranca en segundo plano al entrar en el escritorio.")
                         Toggle {
                             id: login
                             checked: sheet.host.autoStart
@@ -338,8 +378,20 @@ Popup {
                         }
                     }
                     Field {
+                        visible: !!sheet.host.initData.x11
                         label: I18n.t("Monitor")
-                        hint: I18n.t("Reelbit recuerda el monitor que elegiste en el selector de Hyprland.")
+                        hint: sheet.draft.x11Monitor && !sheet.outputs.includes(sheet.draft.x11Monitor) ? I18n.t("El monitor ya no está disponible. Elige otro en Ajustes.") : ""
+                        ComboBox {
+                            width: 204
+                            model: [I18n.t("Primera pantalla")].concat(sheet.outputs)
+                            currentIndex: sheet.draft.x11Monitor ? sheet.outputs.indexOf(sheet.draft.x11Monitor) + 1 || -1 : 0
+                            onActivated: i => sheet.patch({x11Monitor: i ? sheet.outputs[i - 1] : ""})
+                        }
+                    }
+                    Field {
+                        label: I18n.t("Monitor")
+                        visible: !sheet.host.initData.x11
+                        hint: I18n.t("El selector de tu escritorio puede recordar la pantalla elegida.")
                         ActionButton {
                             text: I18n.t("Elegir otro")
                             enabled: !sheet.live
@@ -373,7 +425,28 @@ Popup {
                 }
                 ColumnLayout {
                     spacing: 22
+                    ColumnLayout {
+                        visible: !sheet.hyprland
+                        Layout.fillWidth: true
+                        spacing: 20
+                        Labelx {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            elide: Text.ElideNone
+                            color: Theme.muted
+                            text: I18n.t("Copia cada comando en los atajos de teclado de tu escritorio y asígnale una tecla, por ejemplo F8 y F9. Funcionan con la galería cerrada.")
+                        }
+                        CommandRow {
+                            label: I18n.t("Guardar clip")
+                            argument: "--save"
+                        }
+                        CommandRow {
+                            label: I18n.t("Capturar pantalla")
+                            argument: "--shot"
+                        }
+                    }
                     Field {
+                        visible: sheet.hyprland
                         label: I18n.t("Guardar clip")
                         hint: I18n.t("Guarda lo que tienes en el búfer. Necesita la captura activada.")
                         KeyCapture {
@@ -382,6 +455,7 @@ Popup {
                         }
                     }
                     Field {
+                        visible: sheet.hyprland
                         label: I18n.t("Capturar pantalla")
                         hint: I18n.t("Guarda una imagen del monitor activo y la copia al portapapeles.")
                         KeyCapture {
@@ -390,6 +464,7 @@ Popup {
                         }
                     }
                     Labelx {
+                        visible: sheet.hyprland
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         elide: Text.ElideNone
@@ -402,6 +477,7 @@ Popup {
                         Layout.fillHeight: true
                     }
                     Labelx {
+                        visible: sheet.hyprland
                         Layout.fillWidth: true
                         wrapMode: Text.WrapAnywhere
                         elide: Text.ElideNone

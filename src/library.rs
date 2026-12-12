@@ -251,11 +251,7 @@ pub fn newest(since: SystemTime) -> Option<PathBuf> {
 
 /// Ventana que tenía el foco al pulsar el atajo.
 pub fn active_game() -> Option<Value> {
-    let out = Command::new("hyprctl")
-        .args(["activewindow", "-j"])
-        .output()
-        .ok()?;
-    game_in(&serde_json::from_slice(&out.stdout).ok()?)
+    game_in(&desktop::window()?)
 }
 
 /// Steam nos da el identificador del juego en la clase de ventana. También contamos

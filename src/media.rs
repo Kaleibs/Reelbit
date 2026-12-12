@@ -213,11 +213,10 @@ fn picture(d: &Value) -> Result<PathBuf> {
 /// pegar archivos adjuntos.
 pub fn copy_files(paths: &[PathBuf]) -> Result<()> {
     let list: String = paths.iter().map(|p| url(p) + "\r\n").collect();
-    let mut child = Command::new("wl-copy")
-        .args(["--type", "text/uri-list"])
+    let mut child = desktop::clipboard("text/uri-list")
         .stdin(Stdio::piped())
         .spawn()
-        .map_err(|_| "Instala wl-clipboard para copiar archivos.")?;
+        .map_err(|_| desktop::clipboard_error())?;
     child
         .stdin
         .take()
@@ -241,36 +240,33 @@ pub fn copy_paths(d: &Value) -> Result<Value> {
     copy_files(&paths)?;
     Ok(Value::Null)
 }
-/// En Wayland, wl-copy se queda sirviendo la captura hasta que se copie otra cosa.
 pub fn copy(d: &Value) -> Result<Value> {
-    let p = picture(d)?;
-    let file = fs::File::open(&p).map_err(|e| e.to_string())?;
-    let mime = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
-        "image/png"
-    } else {
-        "image/jpeg"
+    copy_image(&picture(d)?)?;
+    Ok(Value::Null)
+}
+pub fn copy_image(p: &Path) -> Result<()> {
+    let file = fs::File::open(p).map_err(|e| e.to_string())?;
+    let mime = match p
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase()
+        .as_str()
+    {
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        _ => "image/jpeg",
     };
-    let ok = Command::new("wl-copy")
-        .args(["--type", mime])
+    let ok = desktop::clipboard(mime)
         .stdin(file)
         .status()
-        .map_err(|_| "Instala wl-clipboard para copiar capturas.")?;
+        .map_err(|_| desktop::clipboard_error())?;
     if !ok.success() {
         return Err("No se pudo copiar la captura.".into());
     }
-    Ok(Value::Null)
+    Ok(())
 }
-fn focused_monitor() -> Option<String> {
-    let out = Command::new("hyprctl")
-        .args(["monitors", "-j"])
-        .output()
-        .ok()?;
-    let list: Value = serde_json::from_slice(&out.stdout).ok()?;
-    list.as_array()?.iter().find(|m| m["focused"] == true)?["name"]
-        .as_str()
-        .map(str::to_owned)
-}
-/// Guarda en PNG el monitor que tiene el foco del teclado.
 pub fn shot() -> Result<PathBuf> {
     let stamp = Command::new("date")
         .arg("+%Y-%m-%d_%H-%M-%S")
@@ -282,18 +278,22 @@ pub fn shot() -> Result<PathBuf> {
     fs::create_dir_all(videos()).map_err(|e| e.to_string())?;
     let dest = unique(&format!("Captura_{stamp}"), "png");
     let part = partial();
-    let mut cmd = Command::new("grim");
-    cmd.args(["-t", "png"]);
-    if let Some(monitor) = focused_monitor() {
-        cmd.args(["-o", &monitor]);
-    }
-    let status = cmd
-        .arg(&part)
-        .status()
-        .map_err(|_| "Instala grim para hacer capturas de pantalla.")?;
-    if !status.success() || !part.is_file() {
+    use std::io::Read;
+    let result = desktop::screenshot(&part).and_then(|_| {
+        let mut signature = [0; 8];
+        if fs::File::open(&part)
+            .and_then(|mut f| f.read_exact(&mut signature))
+            .is_ok()
+            && signature == *b"\x89PNG\r\n\x1a\n"
+        {
+            Ok(())
+        } else {
+            Err("No se pudo capturar la pantalla.".into())
+        }
+    });
+    if let Err(e) = result {
         let _ = fs::remove_file(&part);
-        return Err("No se pudo capturar la pantalla.".into());
+        return Err(e);
     }
     publish(&part, &dest)?;
     Ok(dest)

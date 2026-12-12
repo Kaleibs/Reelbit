@@ -1,9 +1,10 @@
 [Unit]
 Description=Reelbit – búfer de clips por GPU
 PartOf=graphical-session.target
-After=graphical-session.target xdg-desktop-portal.service xdg-desktop-portal-hyprland.service pipewire.service wireplumber.service
-Wants=xdg-desktop-portal.service xdg-desktop-portal-hyprland.service pipewire.service wireplumber.service
-ConditionEnvironment=WAYLAND_DISPLAY
+After=graphical-session.target xdg-desktop-portal.service pipewire.service wireplumber.service
+Wants=xdg-desktop-portal.service pipewire.service wireplumber.service
+ConditionEnvironment=|WAYLAND_DISPLAY
+ConditionEnvironment=|DISPLAY
 
 [Service]
 Type=exec

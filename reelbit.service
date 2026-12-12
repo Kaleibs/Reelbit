@@ -1,0 +1,15 @@
+[Unit]
+Description=Reelbit – búfer de clips por GPU
+PartOf=graphical-session.target
+After=graphical-session.target xdg-desktop-portal.service xdg-desktop-portal-hyprland.service pipewire.service wireplumber.service
+Wants=xdg-desktop-portal.service xdg-desktop-portal-hyprland.service pipewire.service wireplumber.service
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/reelbit --record
+KillSignal=SIGINT
+TimeoutStopSec=15
+UMask=0077
+LogFilterPatterns=~.*[Tt]oken.*
+ExecStopPost=/usr/bin/rm -f %t/reelbit.sock

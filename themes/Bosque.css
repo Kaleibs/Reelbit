@@ -1,0 +1,18 @@
+/* Reelbit · Bosque
+   Prueba a cambiar --marker para darle otro color al recorte. */
+:root {
+  --bg: #111c19;
+  --sunk: #0c1513;
+  --raised: #1a2924;
+  --hover: #263b32;
+  --lift: #324d41;
+  --line: #395347;
+  --text: #edf5e6;
+  --muted: #b0c5b5;
+  --faint: #88a394;
+  --paper: #d3ecbc;
+  --ink: #13231b;
+  --tally: #ff765e;
+  --marker: #b5df86;
+  --radius: 6px;
+}

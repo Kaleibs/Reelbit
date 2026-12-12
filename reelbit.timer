@@ -1,0 +1,11 @@
+[Unit]
+Description=Iniciar Reelbit al entrar en Hyprland
+PartOf=hyprland-session.target
+
+[Timer]
+OnActiveSec=8s
+AccuracySec=1s
+Unit=reelbit.service
+
+[Install]
+WantedBy=hyprland-session.target

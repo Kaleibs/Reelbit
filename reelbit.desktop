@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Reelbit
+Comment=Guarda tus últimas jugadas y recorta vídeos
+Exec=reelbit
+Icon=reelbit
+Terminal=false
+Categories=AudioVideo;Video;Recorder;
+Keywords=clips;replay;captura;vídeo;medal;

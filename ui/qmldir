@@ -1,0 +1,22 @@
+singleton Theme 1.0 Theme.qml
+ActionButton 1.0 ActionButton.qml
+AudioPanel 1.0 AudioPanel.qml
+ClipTile 1.0 ClipTile.qml
+Editor 1.0 Editor.qml
+Icon 1.0 Icon.qml
+KeyCapture 1.0 KeyCapture.qml
+Keycap 1.0 Keycap.qml
+Knob 1.0 Knob.qml
+Labelx 1.0 Labelx.qml
+Scroller 1.0 Scroller.qml
+Segmented 1.0 Segmented.qml
+SettingsSheet 1.0 SettingsSheet.qml
+Thumb 1.0 Thumb.qml
+Toggle 1.0 Toggle.qml
+Viewer 1.0 Viewer.qml
+SmallDialog 1.0 SmallDialog.qml
+RateControl 1.0 RateControl.qml
+StoragePanel 1.0 StoragePanel.qml
+singleton I18n 1.0 I18n.qml
+ThemePanel 1.0 ThemePanel.qml
+LanguagePanel 1.0 LanguagePanel.qml
